@@ -1,0 +1,154 @@
+openapi: 3.0.3
+info:
+  title: Linly-Talker MVP API
+  version: 1.0.0
+  description: 数字人对话服务 API（Qwen API + 本地轻量模块）
+
+servers:
+  - url: http://localhost:7871
+    description: 本地开发服务器
+
+paths:
+  /api/chat:
+    post:
+      summary: 文本对话
+      description: 发送文本消息，获取数字人视频/音频/文本响应
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '500':
+          description: 服务器错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/chat/audio:
+    post:
+      summary: 语音对话
+      description: 发送语音消息，获取数字人视频/音频/文本响应
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: 音频文件 (WAV, 16kHz)
+                session_id:
+                  type: string
+                resolution:
+                  type: string
+                  enum: [480p, 720p]
+                  default: 480p
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+
+  /api/session/clear:
+    post:
+      summary: 清空会话
+      description: 清空当前会话的对话历史
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+
+  /api/health:
+    get:
+      summary: 健康检查
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  vram_used_mb:
+                    type: integer
+                  vram_total_mb:
+                    type: integer
+
+components:
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: 用户消息
+          maxLength: 2000
+        session_id:
+          type: string
+          description: 会话ID（可选，用于多轮对话）
+        resolution:
+          type: string
+          enum: [480p, 720p]
+          default: 480p
+        avatar_image:
+          type: string
+          description: 数字人形象图片路径（可选）
+
+    ChatResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        request_id:
+          type: string
+        text_response:
+          type: string
+          description: 文本回复
+        audio_url:
+          type: string
+          description: 音频文件URL（TTS成功时）
+        video_url:
+          type: string
+          description: 视频文件URL（THG成功时）
+        output_level:
+          type: string
+          enum: [video, audio, text]
+        latency_ms:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error_code:
+          type: string
+        error_message:
+          type: string

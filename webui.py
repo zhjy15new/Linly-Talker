@@ -56,7 +56,7 @@ def Asr(audio):
         question = asr.transcribe(audio)
         question = convert(question, 'zh-cn')
     except Exception as e:
-        gr.Warning("ASR Error: ", e)
+        gr.Warning(f"ASR Error: {e}")
         question = 'Gradio存在一些bug，麦克风模式有时候可能音频还未传入，请重新点击一下语音识别即可'
     return question
 
@@ -458,7 +458,7 @@ def webui_setting(talk=False):
     tts_method.change(fn=tts_model_change, inputs=[tts_method], outputs=[tts_method])
     asr_method = gr.Radio(choices=['Whisper-tiny', 'Whisper-base', 'FunASR', 'OmniSenseVoice-quantize', 'OmniSenseVoice', 'Comming Soon!!!'], value='Whisper-base', label='语音识别模型选择')
     asr_method.change(fn=asr_model_change, inputs=[asr_method], outputs=[asr_method])
-    llm_method = gr.Dropdown(choices=['Qwen', 'Qwen2', 'Linly', 'Gemini', 'ChatGLM', 'ChatGPT', 'GPT4Free', 'QAnything', '直接回复 Direct Reply', 'Comming Soon!!!'], value='直接回复 Direct Reply', label='LLM 模型选择')
+    llm_method = gr.Dropdown(choices=['Qwen', 'Qwen2', 'Linly', 'Gemini', 'ChatGLM', 'ChatGPT', 'GPT4Free', 'QAnything', '直接回复 Direct Reply', 'Comming Soon!!!'], value='Qwen', label='LLM 模型选择')
     llm_method.change(fn=llm_model_change, inputs=[llm_method], outputs=[llm_method])
     return (source_image, voice, rate, volume, pitch, am, voc, lang, male, 
             ref_audio, prompt_text, prompt_language, text_language, cut_method, use_mic_voice, tts_method, 
@@ -802,24 +802,39 @@ def llm_model_change(model_name, progress=gr.Progress(track_tqdm=True)):
     clear_memory()
 
     try:
+        # ========== 显存优化：注释掉本地大模型加载 ==========
+        # 以下本地模型被禁用以节省显存（目标：6GB 显存下运行）
+        # 如需使用本地模型，请取消注释并确保有足够显存
+
         if model_name == 'Linly':
-            llm = llm_class.init_model('Linly', 'Linly-AI/Chinese-LLaMA-2-7B-hf', prefix_prompt=PREFIX_PROMPT)
-            gr.Info("Linly模型导入成功")
+            # [DISABLED] 本地 Linly 模型需要大量显存
+            # llm = llm_class.init_model('Linly', 'Linly-AI/Chinese-LLaMA-2-7B-hf', prefix_prompt=PREFIX_PROMPT)
+            # gr.Info("Linly模型导入成功")
+            gr.Warning("Linly 本地模型已禁用（显存不足），请使用 Qwen API 或直接回复模式")
         elif model_name == 'Qwen':
-            llm = llm_class.init_model('Qwen', 'Qwen/Qwen-1_8B-Chat', prefix_prompt=PREFIX_PROMPT)
-            gr.Info("Qwen模型导入成功")
+            # [MODIFIED] 使用 Qwen API 替代本地模型
+            # 原代码: llm = llm_class.init_model('Qwen', 'Qwen/Qwen-1_8B-Chat', prefix_prompt=PREFIX_PROMPT)
+            from LLM.Qwen import Qwen
+            llm = Qwen(prefix_prompt=PREFIX_PROMPT)
+            gr.Info("Qwen API 模式已启用（节省显存）")
         elif model_name == 'Qwen2':
-            llm = llm_class.init_model('Qwen2', 'Qwen/Qwen1.5-0.5B-Chat', prefix_prompt=PREFIX_PROMPT)
-            gr.Info("Qwen2模型导入成功")
+            # [DISABLED] 本地 Qwen2 模型需要显存
+            # llm = llm_class.init_model('Qwen2', 'Qwen/Qwen1.5-0.5B-Chat', prefix_prompt=PREFIX_PROMPT)
+            # gr.Info("Qwen2模型导入成功")
+            gr.Warning("Qwen2 本地模型已禁用（显存不足），请使用 Qwen API 模式")
         elif model_name == 'Gemini':
-            if gemini_apikey:
-                llm = llm_class.init_model('Gemini', 'gemini-pro', gemini_apikey, proxy_url)
-                gr.Info("Gemini模型导入成功")
-            else:
-                gr.Warning("请填写Gemini的API密钥")
+            # [DISABLED] Gemini API 需要配置密钥
+            # if gemini_apikey:
+            #     llm = llm_class.init_model('Gemini', 'gemini-pro', gemini_apikey, proxy_url)
+            #     gr.Info("Gemini模型导入成功")
+            # else:
+            #     gr.Warning("请填写Gemini的API密钥")
+            gr.Warning("Gemini 模型已禁用，请使用 Qwen API 模式")
         elif model_name == 'ChatGLM':
-            llm = llm_class.init_model('ChatGLM', 'THUDM/chatglm3-6b', prefix_prompt=PREFIX_PROMPT)
-            gr.Info("ChatGLM模型导入成功")
+            # [DISABLED] 本地 ChatGLM 模型需要大量显存
+            # llm = llm_class.init_model('ChatGLM', 'THUDM/chatglm3-6b', prefix_prompt=PREFIX_PROMPT)
+            # gr.Info("ChatGLM模型导入成功")
+            gr.Warning("ChatGLM 本地模型已禁用（显存不足），请使用 Qwen API 模式")
         elif model_name == 'ChatGPT':
             if openai_apikey:
                 llm = llm_class.init_model('ChatGPT', api_key=openai_apikey, proxy_url=proxy_url, prefix_prompt=PREFIX_PROMPT)
@@ -928,9 +943,15 @@ def error_print(text):
     
 if __name__ == "__main__":
     # 初始化LLM类
-    llm_class = LLM(mode='offline')
-    llm = llm_class.init_model('直接回复 Direct Reply')
-    success_print("默认不使用LLM模型，直接回复问题，同时减少显存占用！")
+    # 强制使用 configs.py 中的 mode (应为 'api') 并加载 Qwen
+    try:
+        llm_class = LLM(mode=mode)
+        llm = llm_class.init_model('Qwen', 'Qwen/Qwen-1_8B-Chat')
+        success_print(f"Success! LLM模型加载成功，使用模式: {mode}, 模型: Qwen (API)")
+    except Exception as e:
+        error_print(f"LLM加载失败，回退到直接回复模式: {e}")
+        llm_class = LLM(mode='offline')
+        llm = llm_class.init_model('直接回复 Direct Reply')
 
     # 尝试加载GPT-SoVITS模块
     try:

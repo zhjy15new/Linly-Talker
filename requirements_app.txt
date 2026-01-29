@@ -39,3 +39,7 @@ g4f
 # transformers_stream_generator==0.0.4 
 # peft 
 # deepspeed
+
+# ========Qwen API & Config========
+dashscope>=1.14.0
+python-dotenv>=1.0.0
