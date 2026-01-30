@@ -58,26 +58,28 @@ class SecurityLogger(ISecurityLogger):
         log_dir = Path(log_path).parent
         log_dir.mkdir(parents=True, exist_ok=True)
 
-        # Create logger
-        self.logger = logging.getLogger("security")
+        # Create logger with unique name based on log path to support multiple instances
+        logger_name = f"security.{hash(log_path) & 0xFFFFFFFF}"
+        self.logger = logging.getLogger(logger_name)
         self.logger.setLevel(level)
 
-        # Prevent duplicate handlers
-        if not self.logger.handlers:
-            # Create rotating file handler
-            handler = RotatingFileHandler(
-                log_path,
-                maxBytes=max_bytes,
-                backupCount=backup_count,
-                encoding='utf-8'
-            )
-            handler.setLevel(level)
+        # Clear existing handlers to support re-initialization with different paths
+        self.logger.handlers.clear()
 
-            # Set formatter
-            formatter = logging.Formatter(self.LOG_FORMAT, datefmt=self.DATE_FORMAT)
-            handler.setFormatter(formatter)
+        # Create rotating file handler
+        handler = RotatingFileHandler(
+            log_path,
+            maxBytes=max_bytes,
+            backupCount=backup_count,
+            encoding='utf-8'
+        )
+        handler.setLevel(level)
 
-            self.logger.addHandler(handler)
+        # Set formatter
+        formatter = logging.Formatter(self.LOG_FORMAT, datefmt=self.DATE_FORMAT)
+        handler.setFormatter(formatter)
+
+        self.logger.addHandler(handler)
 
     def log_event(self, event: SecurityEvent) -> None:
         """
