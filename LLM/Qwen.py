@@ -10,6 +10,16 @@ from dotenv import load_dotenv
 # 加载环境变量
 load_dotenv()
 
+# Security decorator (optional, graceful fallback)
+try:
+    from security.decorators import secure_llm_call
+    SECURITY_AVAILABLE = True
+except ImportError:
+    SECURITY_AVAILABLE = False
+    # Fallback: no-op decorator
+    def secure_llm_call(func):
+        return func
+
 # 延迟导入 dashscope，避免未安装时启动失败
 _dashscope = None
 _Generation = None
@@ -71,6 +81,7 @@ class Qwen:
         self._initialized = True
         return True
 
+    @secure_llm_call
     def generate(self, question, system_prompt="你是一个有帮助的数字人助手"):
         """
         生成回复

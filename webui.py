@@ -1,12 +1,34 @@
 import os
-import random 
+import random
 import gradio as gr
 import numpy as np
 import time
 import torch, torchaudio
 import gc
 import warnings
+import signal
+import atexit
+import sys
 warnings.filterwarnings('ignore')
+
+# Security Framework Integration
+try:
+    from security import (
+        SecurityManager,
+        get_security_manager,
+        load_security_config,
+        clear_history_enhanced,
+    )
+    from security.decorators import vram_protected
+    SECURITY_AVAILABLE = True
+except ImportError:
+    SECURITY_AVAILABLE = False
+    # Fallback: no-op decorator
+    def vram_protected(threshold=0.90):
+        def decorator(func):
+            return func
+        return decorator
+    print("[Security] Security module not available, running without security features")
 from zhconv import convert
 from LLM import LLM
 from TTS import EdgeTTS
@@ -15,19 +37,10 @@ from src.cost_time import calculate_time
 from configs import *
 os.environ["GRADIO_TEMP_DIR"]= './temp'
 os.environ["WEBUI"] = "true"
-def get_title(title = 'Linly 智能对话系统 (Linly-Talker)'):
+def get_title(title = '智能对话系统'):
     description = f"""
     <p style="text-align: center; font-weight: bold;">
-        <span style="font-size: 28px;">{title}</span>
-        <br>
-        <span style="font-size: 18px;" id="paper-info">
-            [<a href="https://zhuanlan.zhihu.com/p/671006998" target="_blank">知乎</a>]
-            [<a href="https://www.bilibili.com/video/BV1rN4y1a76x/" target="_blank">bilibili</a>]
-            [<a href="https://github.com/Kedreamix/Linly-Talker" target="_blank">GitHub</a>]
-            [<a herf="https://kedreamix.github.io/" target="_blank">个人主页</a>]
-        </span>
-        <br> 
-        <span>Linly-Talker是一款创新的数字人对话系统，它融合了最新的人工智能技术，包括大型语言模型（LLM）🤖、自动语音识别（ASR）🎙️、文本到语音转换（TTS）🗣️和语音克隆技术🎤。</span>
+        <span>数字人对话系统，它融合了最新的人工智能技术，包括大型语言模型（LLM）🤖、自动语音识别（ASR）🎙️、文本到语音转换（TTS）🗣️和语音克隆技术🎤。</span>
     </p>
     """
     return description
@@ -213,10 +226,11 @@ def LLM_response(
     return tts_audio, tts_vtt, answer
 
 @calculate_time
+@vram_protected(threshold=0.90)
 def Talker_response_img(question_audio, method, text, voice, rate, volume, pitch,
                         am, voc, lang, male, inp_ref, prompt_text, prompt_language,
-                        text_language, how_to_cut, use_mic_voice, 
-                        mode_checkbox_group, sft_dropdown, prompt_text_cv, prompt_wav_upload, prompt_wav_record, seed, speed_factor, 
+                        text_language, how_to_cut, use_mic_voice,
+                        mode_checkbox_group, sft_dropdown, prompt_text_cv, prompt_wav_upload, prompt_wav_record, seed, speed_factor,
                         tts_method, source_image, preprocess_type, is_still_mode, enhancer,
                         batch_size, size_of_image, pose_style, facerender,
                         exp_weight, blink_every, fps, progress=gr.Progress(track_tqdm=True)):
@@ -272,14 +286,17 @@ def modify_system_session(system: str) -> str:
     return system, system, []
 
 def clear_session():
-    # clear history
+    # clear history with security-enhanced cleanup
     llm.clear_history()
+    if SECURITY_AVAILABLE:
+        clear_history_enhanced()
     return '', []
 
 
+@vram_protected(threshold=0.90)
 def human_response(source_image, history, question_audio, talker_method, voice, rate, volume, pitch,
-                   am, voc, lang, male, inp_ref, prompt_text, prompt_language, text_language, cut_method, use_mic_voice, 
-                   mode_checkbox_group, sft_dropdown, prompt_text_cv, prompt_wav_upload, prompt_wav_record, seed, speed_factor, 
+                   am, voc, lang, male, inp_ref, prompt_text, prompt_language, text_language, cut_method, use_mic_voice,
+                   mode_checkbox_group, sft_dropdown, prompt_text_cv, prompt_wav_upload, prompt_wav_record, seed, speed_factor,
                    tts_method, character, preprocess_type, is_still_mode,
                    enhancer, batch_size, size_of_image, pose_style, facerender, exp_weight,
                    blink_every, fps=20, progress=gr.Progress(track_tqdm=True)):
@@ -339,10 +356,11 @@ def human_response(source_image, history, question_audio, talker_method, voice, 
 
 
 @calculate_time
+@vram_protected(threshold=0.90)
 def MuseTalker_response(source_video, bbox_shift, question_audio, text, voice,
-                        rate, volume, pitch, am, voc, lang, male, 
+                        rate, volume, pitch, am, voc, lang, male,
                         ref_audio, prompt_text, prompt_language, text_language, cut_method, use_mic_voice,
-                        mode_checkbox_group, sft_dropdown, prompt_text_cv, prompt_wav_upload, prompt_wav_record, seed, speed_factor,  
+                        mode_checkbox_group, sft_dropdown, prompt_text_cv, prompt_wav_upload, prompt_wav_record, seed, speed_factor,
                         tts_method='Edge-TTS', batch_size=4, progress=gr.Progress(track_tqdm=True)):
     default_voice = None
     voice = default_voice if not voice else voice
@@ -485,7 +503,7 @@ def exmaple_setting(asr, text, character, talk, tts, voice, llm):
 def app_multi():
     with gr.Blocks(analytics_enabled=False, title='Linly-Talker') as inference:
         # 显示标题
-        gr.HTML(get_title("Linly 智能对话系统 (Linly-Talker) 多轮GPT对话"))
+        gr.HTML(get_title("智能对话系统"))
         
         with gr.Row():
             with gr.Column():
@@ -574,7 +592,7 @@ def app_multi():
 def app_img():
     with gr.Blocks(analytics_enabled=False, title='Linly-Talker') as inference:
         # 显示标题
-        gr.HTML(get_title("Linly 智能对话系统 (Linly-Talker) 个性化角色互动"))
+        gr.HTML(get_title("智能对话系统"))
         
         with gr.Row(equal_height=False):
             with gr.Column(variant='panel'):
@@ -677,7 +695,7 @@ def musetalk_prepare_material(source_video, bbox_shift):
 def app_muse():
     """定义MuseTalk应用的UI和逻辑。"""
     with gr.Blocks(analytics_enabled=False, title='Linly-Talker') as inference:
-        gr.HTML(get_title("Linly 智能对话系统 (Linly-Talker) MuseTalker数字人实时对话"))
+        gr.HTML(get_title("智能对话系统"))
 
         # 上传参考视频和调整bbox_shift
         with gr.Row(equal_height=False):
@@ -940,8 +958,59 @@ def success_print(text):
 def error_print(text):
     """输出红色文本，表示错误信息。"""
     print(f"\033[1;31m{text}\033[0m")
-    
+
+def cleanup_pid():
+    """程序退出时清理 pid.md"""
+    try:
+        if os.path.exists("pid.md"):
+            with open("pid.md", "w") as f:
+                f.write("") # 清空内容
+            print("Process PID cleaned up from pid.md")
+    except Exception as e:
+        print(f"Failed to cleanup PID: {e}")
+
+def signal_handler(sig, frame):
+    """处理 Ctrl+C 等信号"""
+    print(f"\nReceived signal {sig}, shutting down...")
+    # Shutdown security manager gracefully
+    if SECURITY_AVAILABLE:
+        try:
+            manager = get_security_manager()
+            manager.shutdown()
+            print("[Security] Security manager shut down gracefully")
+        except Exception as e:
+            print(f"[Security] Error during shutdown: {e}")
+    cleanup_pid()
+    sys.exit(0)
+
 if __name__ == "__main__":
+    # 注册清理函数
+    atexit.register(cleanup_pid)
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+
+    # Initialize Security Framework
+    if SECURITY_AVAILABLE:
+        try:
+            config = load_security_config()
+            manager = get_security_manager()
+            manager.initialize(config)
+            # Start temp cleaner background thread
+            if manager.temp_cleaner:
+                manager.temp_cleaner.start_background()
+            success_print("[Security] Security framework initialized successfully")
+        except Exception as e:
+            error_print(f"[Security] Failed to initialize security framework: {e}")
+
+    # 记录 PID 到文件，方便后续精确查杀
+    try:
+        pid = os.getpid()
+        with open("pid.md", "w") as f:
+            f.write(f"{pid}")
+        print(f"Process PID {pid} written to pid.md")
+    except Exception as e:
+        print(f"Failed to write PID: {e}")
+
     # 初始化LLM类
     # 强制使用 configs.py 中的 mode (应为 'api') 并加载 Qwen
     try:
@@ -1010,8 +1079,7 @@ if __name__ == "__main__":
     demo_muse = app_muse()
     demo = gr.TabbedInterface(
         interface_list=[demo_img, demo_multi, demo_muse],
-        tab_names=["个性化角色互动", "数字人多轮智能对话", "MuseTalk数字人实时对话"],
-        title="Linly-Talker WebUI"
+        tab_names=["个性化角色互动", "数字人多轮智能对话", "MuseTalk数字人实时对话"]
     )
     demo.queue(max_size=4, default_concurrency_limit=2)
     demo.launch(

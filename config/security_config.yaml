@@ -1,0 +1,54 @@
+# Security Framework Configuration
+# =================================
+# Linly-Talker Security Module Settings
+
+security:
+  # Global security switch
+  enabled: true
+
+  # Input Guard - XSS, SQL injection, command injection protection
+  input_guard:
+    enabled: true
+    case_insensitive: true
+    # Custom blacklist keywords (optional)
+    blacklist: []
+
+  # Output Sanitizer - Phone number and ID card masking
+  output_sanitizer:
+    enabled: true
+    mask_phone: true
+    mask_id_card: true
+
+  # VRAM Guard - GPU memory monitoring
+  vram_guard:
+    enabled: true
+    # Warning threshold (0.0-1.0), triggers warning when exceeded
+    warning_threshold: 0.90
+    # Enable automatic degradation when VRAM is high
+    enable_degradation: true
+
+  # Temp Cleaner - Automatic temporary file cleanup
+  temp_cleaner:
+    enabled: true
+    # Directory to clean
+    temp_dir: "temp"
+    # Maximum file age in seconds (1 hour = 3600)
+    max_age_seconds: 3600
+    # Cleanup interval in seconds (30 minutes = 1800)
+    interval_seconds: 1800
+
+  # Security Logger - Security event logging
+  security_logger:
+    enabled: true
+    log_path: "logs/security.log"
+    # Maximum log file size in bytes (10MB)
+    max_bytes: 10485760
+    # Number of backup files to keep
+    backup_count: 5
+
+  # Rate Limit - Request throttling
+  # Note: Uses Gradio's native concurrency_limit parameter
+  rate_limit:
+    enabled: true
+    # Maximum concurrent requests (Gradio concurrency_limit)
+    concurrency_limit: 1

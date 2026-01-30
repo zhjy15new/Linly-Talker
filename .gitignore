@@ -14,4 +14,10 @@ results/example_answer.mp4
 request-Linly-api.py
 results
 .env
+.env.local
+.env.*.local
 .venv
+
+# Security logs
+logs/*.log
+logs/*.log.*
